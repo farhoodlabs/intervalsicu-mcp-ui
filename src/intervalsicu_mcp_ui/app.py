@@ -40,7 +40,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         server_metadata_url=f"{cfg.oidc_issuer}.well-known/openid-configuration",
         client_id=cfg.oidc_client_id,
         client_secret=cfg.oidc_client_secret,
-        client_kwargs={"scope": "openid email profile"},
+        client_kwargs={"scope": cfg.oidc_scopes},
     )
 
     app = FastAPI(title="Intervals.icu MCP portal")

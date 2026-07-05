@@ -16,6 +16,7 @@ class Config:
     session_secret: str
     admin_group: str
     intervals_api_base: str
+    oidc_scopes: str
 
 
 def load_config() -> Config:
@@ -28,4 +29,5 @@ def load_config() -> Config:
         session_secret=os.environ["SESSION_SECRET"],
         admin_group=os.environ.get("ADMIN_GROUP", "intervalsicu-mcp-admins"),
         intervals_api_base=os.environ.get("INTERVALS_API_BASE_URL", "https://intervals.icu/api/v1"),
+        oidc_scopes=os.environ.get("OIDC_SCOPES", "openid email profile groups"),
     )
