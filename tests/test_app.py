@@ -41,6 +41,8 @@ def app_url(tmp_path, monkeypatch):
         admin_group="intervalsicu-mcp-admins",
         intervals_api_base="https://intervals.icu/api/v1",
         oidc_scopes="openid email profile groups",
+        root_path="",
+        mcp_url="https://intervalsicu.farhoodlabs.com/mcp",
     )
     return appmod.create_app(cfg), url
 

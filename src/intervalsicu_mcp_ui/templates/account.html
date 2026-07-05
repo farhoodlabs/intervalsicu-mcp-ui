@@ -20,7 +20,7 @@
   </p>
   <p class="muted">Find these in Intervals.icu → Settings → Developer. Your athlete ID looks like <code>i123456</code>.</p>
 
-  <form method="post" action="/account">
+  <form method="post" action="{{ base }}/account">
     <label for="athlete_id">Athlete ID</label>
     <input type="text" id="athlete_id" name="athlete_id" value="{{ record.athlete_id or '' if record else '' }}" placeholder="i123456" required>
     <label for="api_key">API key</label>
@@ -30,5 +30,5 @@
 
   <h2>Connect Claude</h2>
   <p>Add a custom connector in Claude pointing at:</p>
-  <p><code>https://intervalsicu-mcp.farhoodlabs.com/mcp</code></p>
+  <p><code>{{ mcp_url }}</code></p>
 {% endblock %}

@@ -43,18 +43,25 @@ def create_app(config: Config | None = None) -> FastAPI:
         client_kwargs={"scope": cfg.oidc_scopes},
     )
 
-    app = FastAPI(title="Intervals.icu MCP portal")
+    app = FastAPI(title="Intervals.icu MCP portal", root_path=cfg.root_path)
     app.add_middleware(SessionMiddleware, secret_key=cfg.session_secret, https_only=True, same_site="lax")
     app.state.cfg = cfg
     app.state.oauth = oauth
 
     def render(request, name, **ctx):
-        return _TEMPLATES.TemplateResponse(request, name, {"user": current_user(request), **ctx})
+        return _TEMPLATES.TemplateResponse(
+            request,
+            name,
+            {"user": current_user(request), "base": cfg.root_path, "mcp_url": cfg.mcp_url, **ctx},
+        )
+
+    def redirect(path: str, status_code: int = 307):
+        return RedirectResponse(f"{cfg.root_path}{path}", status_code=status_code)
 
     # ----- auth ----------------------------------------------------------- #
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request, user: dict | None = Depends(current_user)):
-        return RedirectResponse("/account" if user else "/login")
+        return redirect("/account" if user else "/login")
 
     @app.get("/login", response_class=HTMLResponse)
     async def login(request: Request):
@@ -70,7 +77,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         claims = dict(token.get("userinfo") or {})
         sub = claims.get("sub")
         if not sub:
-            return RedirectResponse("/login")
+            return redirect("/login")
         email = claims.get("email", "")
         name = claims.get("name")
         groups = claims.get("groups") or []
@@ -82,18 +89,18 @@ def create_app(config: Config | None = None) -> FastAPI:
             "name": name,
             "is_admin": cfg.admin_group in groups,
         }
-        return RedirectResponse("/account")
+        return redirect("/account")
 
     @app.get("/logout")
     async def logout(request: Request):
         request.session.clear()
-        return RedirectResponse("/login")
+        return redirect("/login")
 
     # ----- account -------------------------------------------------------- #
     @app.get("/account", response_class=HTMLResponse)
     async def account(request: Request, user: dict | None = Depends(current_user)):
         if not user:
-            return RedirectResponse("/login")
+            return redirect("/login")
         async with db.sessionmaker()() as session:
             record = await db.get_user(session, user["sub"])
         return render(request, "account.html", record=record)
@@ -106,7 +113,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         user: dict | None = Depends(current_user),
     ):
         if not user:
-            return RedirectResponse("/login")
+            return redirect("/login")
         ok, message = await validate_credentials(cfg.intervals_api_base, athlete_id, api_key)
         async with db.sessionmaker()() as session:
             if ok:
@@ -124,7 +131,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.get("/admin", response_class=HTMLResponse)
     async def admin(request: Request, admin_user: dict | None = Depends(require_admin)):
         if not admin_user:
-            return RedirectResponse("/account")
+            return redirect("/account")
         async with db.sessionmaker()() as session:
             users = await db.list_users(session)
         return render(request, "admin.html", users=users)
@@ -135,7 +142,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         admin_user: dict | None = Depends(require_admin),
     ):
         if not admin_user:
-            return RedirectResponse("/account")
+            return redirect("/account")
         async with db.sessionmaker()() as session:
             if action == "enable":
                 await db.set_enabled(session, sub, True)
@@ -143,7 +150,7 @@ def create_app(config: Config | None = None) -> FastAPI:
                 await db.set_enabled(session, sub, False)
             elif action == "delete":
                 await db.delete_user(session, sub)
-        return RedirectResponse("/admin", status_code=303)
+        return redirect("/admin", status_code=303)
 
     @app.get("/healthz")
     async def healthz():

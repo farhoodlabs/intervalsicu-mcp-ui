@@ -17,6 +17,8 @@ class Config:
     admin_group: str
     intervals_api_base: str
     oidc_scopes: str
+    root_path: str  # public path prefix when served behind a gateway (e.g. "/portal")
+    mcp_url: str  # the MCP connector URL to show users
 
 
 def load_config() -> Config:
@@ -30,4 +32,6 @@ def load_config() -> Config:
         admin_group=os.environ.get("ADMIN_GROUP", "intervalsicu-mcp-admins"),
         intervals_api_base=os.environ.get("INTERVALS_API_BASE_URL", "https://intervals.icu/api/v1"),
         oidc_scopes=os.environ.get("OIDC_SCOPES", "openid email profile groups"),
+        root_path=os.environ.get("ROOT_PATH", "").rstrip("/"),
+        mcp_url=os.environ.get("MCP_URL", "https://intervalsicu.farhoodlabs.com/mcp"),
     )

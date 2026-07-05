@@ -34,9 +34,9 @@
     <strong>Intervals.icu&nbsp;MCP</strong>
     {% if user %}
       <nav>
-        <a href="/account">My account</a>
-        {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
-        <a href="/logout">Sign out</a>
+        <a href="{{ base }}/account">My account</a>
+        {% if user.is_admin %}<a href="{{ base }}/admin">Admin</a>{% endif %}
+        <a href="{{ base }}/logout">Sign out</a>
       </nav>
     {% endif %}
   </header>
