@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>My account</h1>
+  <p class="muted">{{ user.email }}</p>
+
+  {% if record and record.enabled %}
+    <div class="banner ok">✓ Your account is <strong>approved</strong>. Once your credentials are set below, the MCP connector will work.</div>
+  {% else %}
+    <div class="banner warn">⏳ Your account is <strong>pending admin approval</strong>. You can save your credentials now — they'll take effect once an admin approves you.</div>
+  {% endif %}
+
+  {% if flash %}
+    <div class="banner {{ 'ok' if flash_ok else 'err' }}">{{ flash }}</div>
+  {% endif %}
+
+  <h2>Intervals.icu credentials</h2>
+  <p>
+    Athlete ID: <code>{{ record.athlete_id if record and record.athlete_id else '— not set —' }}</code><br>
+    API key: {% if record and record.api_key_enc %}<code>•••••••• set</code>{% else %}<code>— not set —</code>{% endif %}
+  </p>
+  <p class="muted">Find these in Intervals.icu → Settings → Developer. Your athlete ID looks like <code>i123456</code>.</p>
+
+  <form method="post" action="/account">
+    <label for="athlete_id">Athlete ID</label>
+    <input type="text" id="athlete_id" name="athlete_id" value="{{ record.athlete_id or '' if record else '' }}" placeholder="i123456" required>
+    <label for="api_key">API key</label>
+    <input type="password" id="api_key" name="api_key" placeholder="paste your API key" required autocomplete="off">
+    <button type="submit">Save &amp; test connection</button>
+  </form>
+
+  <h2>Connect Claude</h2>
+  <p>Add a custom connector in Claude pointing at:</p>
+  <p><code>https://intervalsicu-mcp.farhoodlabs.com/mcp</code></p>
+{% endblock %}
