@@ -36,11 +36,17 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     oauth = OAuth()
     oauth.register(
-        name="authentik",
+        name="oidc",
         server_metadata_url=f"{cfg.oidc_issuer}.well-known/openid-configuration",
         client_id=cfg.oidc_client_id,
-        client_secret=cfg.oidc_client_secret,
-        client_kwargs={"scope": cfg.oidc_scopes},
+        # Public client: no secret, PKCE instead (Better Auth hashes confidential
+        # secrets, so the portal is registered as a public + PKCE client).
+        client_secret=cfg.oidc_client_secret or None,
+        client_kwargs={
+            "scope": cfg.oidc_scopes,
+            "code_challenge_method": "S256",
+            "token_endpoint_auth_method": "none",
+        },
     )
 
     app = FastAPI(title="Intervals.icu MCP portal", root_path=cfg.root_path)
@@ -69,25 +75,25 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     @app.get("/auth/login")
     async def auth_login(request: Request):  # pragma: no cover - OIDC redirect (integration)
-        return await oauth.authentik.authorize_redirect(request, cfg.oidc_redirect_url)
+        return await oauth.oidc.authorize_redirect(request, cfg.oidc_redirect_url)
 
     @app.get("/auth/callback")
     async def auth_callback(request: Request):  # pragma: no cover - OIDC callback (integration)
-        token = await oauth.authentik.authorize_access_token(request)
+        token = await oauth.oidc.authorize_access_token(request)
         claims = dict(token.get("userinfo") or {})
         sub = claims.get("sub")
         if not sub:
             return redirect("/login")
         email = claims.get("email", "")
         name = claims.get("name")
-        groups = claims.get("groups") or []
         async with db.sessionmaker()() as session:
             await db.upsert_login(session, sub, email, name)
         request.session["user"] = {
             "sub": sub,
             "email": email,
             "name": name,
-            "is_admin": cfg.admin_group in groups,
+            # Admin is an email allowlist now (Better Auth has no group claims).
+            "is_admin": bool(email) and email.lower() in cfg.admin_emails,
         }
         return redirect("/account")
 
