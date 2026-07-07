@@ -26,8 +26,19 @@ _TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 
 def current_user(request: Request) -> dict | None:
-    """Session user dict ({sub,email,name,is_admin}) or None. Overridable in tests."""
-    return request.session.get("user")
+    """Session user dict ({sub,email,name,email_verified,is_admin}) or None.
+
+    `is_admin` is re-evaluated on every request from the current allowlist and the
+    *verified* email — never trusted from the cookie. So removing someone from
+    ADMIN_EMAILS drops their admin rights immediately, and an unverified email can
+    never satisfy the admin check. Overridable in tests."""
+    user = request.session.get("user")
+    if not user:
+        return None
+    cfg = request.app.state.cfg
+    email = (user.get("email") or "").lower()
+    is_admin = user.get("email_verified") is True and email in cfg.admin_emails
+    return {**user, "is_admin": is_admin}
 
 
 def create_app(config: Config | None = None) -> FastAPI:
@@ -50,7 +61,14 @@ def create_app(config: Config | None = None) -> FastAPI:
     )
 
     app = FastAPI(title="Intervals.icu MCP portal", root_path=cfg.root_path)
-    app.add_middleware(SessionMiddleware, secret_key=cfg.session_secret, https_only=True, same_site="lax")
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=cfg.session_secret,
+        https_only=True,
+        same_site="lax",
+        # Bound how long a leaked/stale signed cookie stays valid (default is 14d).
+        max_age=8 * 60 * 60,
+    )
     app.state.cfg = cfg
     app.state.oauth = oauth
 
@@ -92,8 +110,10 @@ def create_app(config: Config | None = None) -> FastAPI:
             "sub": sub,
             "email": email,
             "name": name,
-            # Admin is an email allowlist now (Better Auth has no group claims).
-            "is_admin": bool(email) and email.lower() in cfg.admin_emails,
+            # Store whether the IdP verified this email; admin (email allowlist,
+            # since Better Auth has no group claims) is gated on it per request in
+            # current_user. Google always sets email_verified for its accounts.
+            "email_verified": claims.get("email_verified") is True,
         }
         return redirect("/account")
 
